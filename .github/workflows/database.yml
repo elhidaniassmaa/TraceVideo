@@ -1,0 +1,59 @@
+name: Database CI
+
+on:
+  pull_request:
+    branches:
+      - main
+
+  push:
+    branches:
+      - main
+      - ci/database
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  database:
+    name: Database Integration
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      - name: Install Python 3.12
+        run: uv python install 3.12
+
+      - name: Install project dependencies
+        run: uv sync --frozen
+
+      - name: Configure test environment
+        run: cp .env.example .env
+
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+
+      - name: Start PostgreSQL and pgvector
+        run: docker compose up -d --wait
+
+      - name: Check container status
+        run: docker compose ps
+
+      - name: Run database integration tests
+        run: uv run python -m pytest tests/integration -v
+
+      - name: Display PostgreSQL logs on failure
+        if: failure()
+        run: docker compose logs postgres --tail 50
+
+      - name: Stop Docker services
+        if: always()
+        run: docker compose down
