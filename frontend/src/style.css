@@ -1,0 +1,8 @@
+body { font-family: system-ui, sans-serif; margin: 0; }
+main { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+label { display: block; margin: 0.75rem 0; }
+textarea { display: block; width: 100%; min-height: 4rem; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border-bottom: 1px solid #ddd; padding: 0.4rem; text-align: left; }
+button { margin-right: 0.5rem; }
+@media print { nav, form, button { display: none; } }
