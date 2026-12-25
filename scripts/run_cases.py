@@ -1,5 +1,6 @@
 """Exécute data/requetes/cas.csv hors serveur et produit le tableau obtenu."""
 
+import argparse
 import csv
 from pathlib import Path
 
@@ -37,6 +38,8 @@ def classify(report):
 def verdict(expected, obtained):
     if expected == "not_found":
         return "OK" if obtained == "not_found" else "ECHEC"
+    if expected == "non_testable":
+        return "NON TESTABLE"
     if obtained == "not_found":
         return "ECHEC"
     if expected.startswith("anomaly:"):
@@ -46,11 +49,15 @@ def verdict(expected, obtained):
     return "OK" if "aucune_anomalie" in obtained else "ECHEC"
 
 
-def run():
+def run(only=None):
     migrate()
     rows = []
     with open(BASE / "cas.csv", newline="", encoding="utf-8") as f:
         for case in csv.DictReader(f):
+            label = case["file"] + ("/" + case["subtitles"]
+                                   if case.get("subtitles") else "")
+            if only and only not in label:
+                continue
             report = submit(BASE / case["file"], case.get("caption", ""),
                             case.get("subtitles", ""))
             obtained = classify(report)
@@ -67,8 +74,13 @@ def run():
         writer.writeheader()
         writer.writerows(rows)
     ok = sum(1 for r in rows if r["verdict"] == "OK")
-    return {"total": len(rows), "ok": ok, "echecs": len(rows) - ok}
+    skipped = sum(1 for r in rows if r["verdict"] == "NON TESTABLE")
+    return {"total": len(rows), "ok": ok, "echecs": len(rows) - ok - skipped,
+            "non_testables": skipped}
 
 
 if __name__ == "__main__":
-    print(run())
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--only", default=None)
+    args = parser.parse_args()
+    print(run(args.only))

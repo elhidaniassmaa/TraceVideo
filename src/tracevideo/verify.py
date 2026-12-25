@@ -183,10 +183,21 @@ def check_context(caption, video):
 
 
 def transcribe(path, model="small"):
-    """Optionnel : uv sync --extra ai."""
+    """Optionnel : uv sync --extra ai. L'audio est d'abord extrait en WAV."""
+    import tempfile
+    from pathlib import Path
+
     from faster_whisper import WhisperModel
 
-    parts, _ = WhisperModel(model, compute_type="int8").transcribe(str(path))
+    from tracevideo.preprocess import extract_audio
+
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = Path(tmp) / "a.wav"
+        extract_audio(path, wav)
+        import librosa
+
+        signal, _ = librosa.load(str(wav), sr=16000, mono=True)
+        parts, _ = WhisperModel(model, compute_type="int8").transcribe(signal)
     return [
         {"start_ms": int(s.start * 1000), "end_ms": int(s.end * 1000),
          "text": s.text.strip()}

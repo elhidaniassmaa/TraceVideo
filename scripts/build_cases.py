@@ -127,6 +127,29 @@ def build(limit_seconds=30):
                 cases.append({"file": target.name, "caption": "", "subtitles": "",
                               "expected": "not_found"})
 
+    with connect() as db:
+        location = db.execute(
+            "SELECT v.location FROM videos v WHERE v.location IS NOT NULL "
+            "ORDER BY v.id LIMIT 1"
+        ).fetchone()
+        date = db.execute(
+            "SELECT coalesce(v.event_date, v.publication_date) FROM videos v "
+            "WHERE v.event_date IS NOT NULL OR v.publication_date IS NOT NULL "
+            "ORDER BY v.id LIMIT 1"
+        ).fetchone()
+    place = "Casablanca"
+    if location and place.lower() in location[0].lower():
+        place = "Rabat"
+    cases.append({"file": "copie_extait.mp4",
+                  "caption": f"Inondations à {place}, vidéo authentique.",
+                  "subtitles": "", "expected":
+                  "anomaly:location" if location else "non_testable"})
+    year = (date[0].year + 2) if date else None
+    cases.append({"file": "copie_extait.mp4",
+                  "caption": (f"Événement en janvier {year}." if year else ""),
+                  "subtitles": "", "expected":
+                  "anomaly:chronology" if date else "non_testable"})
+
     with open(OUT / "cas.csv", "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, FIELDS)
         writer.writeheader()
