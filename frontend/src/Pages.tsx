@@ -10,6 +10,14 @@ type Video = {
   processing_status: string;
 };
 
+const LABELS: Record<string, string> = {
+  videos: "vidéos",
+  frames: "images extraites",
+  audio_segments: "segments audio",
+  bytes: "volume archivé",
+  analyses: "analyses",
+};
+
 export function Library() {
   const [videos, setVideos] = useState<Video[]>([]);
   const [filter, setFilter] = useState("");
@@ -21,25 +29,32 @@ export function Library() {
     `${v.title} ${v.location} ${v.language}`.toLowerCase().includes(filter.toLowerCase()),
   );
   return (
-    <section>
-      {error && <p role="alert">{error}</p>}
-      <input placeholder="Filtrer" value={filter} onChange={(e) => setFilter(e.target.value)} />
-      <table>
-        <thead>
-          <tr><th>Titre</th><th>Lieu</th><th>Langue</th><th>Durée</th><th>État</th></tr>
-        </thead>
-        <tbody>
-          {shown.map((v) => (
-            <tr key={v.id}>
-              <td>{v.title}</td>
-              <td>{v.location ?? "inconnu"}</td>
-              <td>{v.language ?? "inconnue"}</td>
-              <td>{time(v.duration_ms)}</td>
-              <td>{v.processing_status}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <section className="card">
+      {error && <p role="alert" className="alert">{error}</p>}
+      <input
+        className="filter"
+        placeholder="Filtrer par titre, lieu ou langue"
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+      />
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Titre</th><th>Lieu</th><th>Langue</th><th>Durée</th><th>État</th></tr>
+          </thead>
+          <tbody>
+            {shown.map((v) => (
+              <tr key={v.id}>
+                <td>{v.title}</td>
+                <td>{v.location ?? "inconnu"}</td>
+                <td>{v.language ?? "inconnue"}</td>
+                <td>{time(v.duration_ms)}</td>
+                <td><span className="badge">{v.processing_status}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -52,15 +67,19 @@ export function Dashboard() {
   }, []);
   return (
     <section>
-      {error && <p role="alert">{error}</p>}
-      <dl>
+      {error && <p role="alert" className="card alert">{error}</p>}
+      <div className="stats">
         {Object.entries(stats).map(([key, value]) => (
-          <div key={key}>
-            <dt>{key}</dt>
-            <dd>{value}</dd>
+          <div className="card stat" key={key}>
+            <dt>{LABELS[key] ?? key}</dt>
+            <dd>
+              {key === "bytes"
+                ? `${(value / 1e9).toFixed(2)} Go`
+                : value.toLocaleString("fr-FR")}
+            </dd>
           </div>
         ))}
-      </dl>
+      </div>
     </section>
   );
 }
