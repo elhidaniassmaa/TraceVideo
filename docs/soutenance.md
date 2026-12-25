@@ -54,26 +54,36 @@ Fichier source des cas : `data/requetes/cas.csv` ; résultats bruts dans
 | Cas | Attendu | Obtenu | Verdict |
 |---|---|---|---|
 | copie_extait.mp4 | retrouvée, sans anomalie | retrouvée, aucune anomalie | OK |
-| copie_compressee.mp4 | retrouvée, sans anomalie | retrouvée, aucune anomalie | OK |
+| copie_compressee.mp4 | retrouvée, sans anomalie | retrouvée + anomalie `numeric` | ÉCHEC (texte Whisper peu fiable sans parole) |
 | copie_recadree.mp4 | retrouvée, sans anomalie | retrouvée, aucune anomalie | OK |
-| copie_son_remplace.mp4 | retrouvée (son pouvant alerter) | retrouvée, aucune anomalie | OK |
-| extrait + SRT nombre changé | anomalie `numeric` | aucune anomalie ( référence sans parole ) | ÉCHEC |
-| extrait + SRT négation | anomalie `negation` | aucune anomalie ( référence sans parole ) | ÉCHEC |
+| copie_son_remplace.mp4 | retrouvée (son pouvant alerter) | retrouvée + anomalie `numeric` | ÉCHEC (idem Whisper) |
+| extrait + SRT nombre changé | anomalie `numeric` | retrouvée + anomalie `numeric` | OK |
+| extrait + SRT négation | anomalie `negation` | retrouvée + anomalie `negation` | OK |
 | inconnue_1/2/3.mp4 | non retrouvée | non retrouvée | OK ×3 |
-| WhatsApp plage (avant ingestion) | non retrouvée | non retrouvée | OK |
+| WhatsApp plage (avant ingestion) | non retrouvée | retrouvée (référence ajoutée entre-temps : cas caduc) | ÉCHEC documenté |
 | lieu changé | anomalie `location` | NON TESTABLE (aucune métadonnée lieu vérifiée) |
 | date changée | anomalie `chronology` | NON TESTABLE (aucune date d'événement vérifiée) |
 
+Bilan de la passe finale : 12 cas, 7 OK, 3 échecs documentés (deux fausses
+alertes `numeric` dues aux transcriptions d'ambiance, un cas WhatsApp devenu
+caduc après ajout de la même vidéo en référence), 2 non testables.
+
 Après réparation de la transcription (audio chargé via librosa pour
-contourner un décodeur `av` incompatible), les transcriptions references
-s'étendent vidéo par vidéo ; les deux cas SRT seront relancés dès qu'une
-référence dispose de sous-titres fiables. Aucun seuil ni attendu n'a été
+contourner un décodeur `av` incompatible), la relance des cas concernés
+donne bien `numeric` et `negation` ; les deux anomalies sont aussi
+persistées en base (table `anomalies`). Aucun seuil ni attendu n'a été
 modifié pour faire passer un cas.
+
+Chiffres de la base à ce jour : 14 vidéos références (10 Wikimedia
+« flood/storm », 3 sources initiales, 1 vidéo personnelle WhatsApp),
+253 images indexées, 17 253 empreintes audio, 31 segments Whisper
+(4 vidéos transcrites, 4 vides, 2 douteuses), 42 analyses, 9 anomalies
+persistées, 32 traitements tracés, 25 contrôles qualité.
 
 ## Limites honnêtes
 
 - Corpus réel : 10 vidéos Wikimedia (flood/storm) + 3 sources initiales +
-  vidéo WhatsApp personnelle ; les requêtes « waves/wildlife/news speech »
+  vidéo WhatsApp personnelle ; les requêtes « waves/wildfire/news speech »
   ont échoué (recherche Commons saturée puis disque plein), sans invention
   de substituts.
 - Métadonnées Wikimedia : lieu et date d'événement absents ; cas lieu/date
