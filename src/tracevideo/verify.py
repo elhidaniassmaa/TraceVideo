@@ -22,9 +22,25 @@ PLACES = [
 ]  # fmt: skip
 
 
+# Anglais : mois, puis noms de lieux ramenés à leur forme française.
+MONTHS.update({
+    "january": 1, "february": 2, "april": 4, "june": 6, "july": 7,
+    "august": 8, "september": 9, "october": 10, "november": 11, "december": 12,
+})  # fmt: skip
+# "may" et "march" sont aussi des verbes : acceptés seulement avant une date.
+AMBIGUOUS = {"may": 5, "march": 3}
+ALIASES = {
+    "morocco": "maroc", "spain": "espagne", "valencia": "valence",
+    "tangier": "tanger", "fez": "fes", "marrakesh": "marrakech",
+    "algeria": "algerie", "algiers": "alger", "tunisia": "tunisie",
+    "libya": "libye", "egypt": "egypte",
+}  # fmt: skip
+
+
 def normalize(text):
     text = unicodedata.normalize("NFKD", text.lower().replace("’", "'"))
-    return "".join(c for c in text if not unicodedata.combining(c))
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return re.sub(r"\w+", lambda m: ALIASES.get(m[0], m[0]), text)
 
 
 def numbers(text):
@@ -125,6 +141,10 @@ def extract_context(caption):
     years = [int(y) for y in re.findall(r"\b(?:19|20)\d{2}\b", text)]
     month = next((n for name, n in MONTHS.items() if re.search(rf"\b{name}\b", text)),
                  None)  # fmt: skip
+    for name, number in AMBIGUOUS.items():
+        date = rf"\b{name}\s+(?:\d{{1,2}},?\s+)?(?:19|20)\d{{2}}\b"
+        if month is None and re.search(date, text):
+            month = number
     places = [p for p in PLACES if re.search(rf"\b{p}\b", text)]
     return {"years": years, "month": month, "places": places}
 
