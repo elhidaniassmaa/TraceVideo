@@ -65,7 +65,7 @@ def run_analysis(query_id, path, caption, subtitles):
     from tracevideo.report import analyze
 
     try:
-        report, status = analyze(path, caption, subtitles), "done"
+        report, status = analyze(path, caption, subtitles, query_id), "done"
     except Exception as exc:  # noqa: BLE001 - l'erreur est conservée
         report, status = {"error": type(exc).__name__}, "failed"
         print(f"Analyse {query_id}: {exc}")
@@ -172,10 +172,15 @@ def video_file(video_id: int):
 @app.get("/api/stats")
 def stats():
     with connect(row_factory=dict_row) as db:
-        return db.execute(
-            "SELECT (SELECT count(*) FROM videos) AS videos, "
-            "(SELECT count(*) FROM frames) AS frames, "
-            "(SELECT count(*) FROM audio_segments) AS audio_segments, "
-            "(SELECT coalesce(sum(file_size),0)::bigint FROM media_files) AS bytes, "
-            "(SELECT count(*) FROM queries) AS analyses"
-        ).fetchone()
+        return db.execute("SELECT * FROM stats_overview").fetchone()
+
+
+@app.get("/api/stats/details")
+def stats_details():
+    with connect(row_factory=dict_row) as db:
+        return {
+            "processing": db.execute("SELECT * FROM stats_processing").fetchall(),
+            "anomalies": db.execute("SELECT * FROM stats_anomalies").fetchall(),
+            "jobs": db.execute("SELECT * FROM stats_jobs").fetchall(),
+            "quality": db.execute("SELECT * FROM stats_quality").fetchall(),
+        }

@@ -36,7 +36,7 @@ def reference_transcript(video_id):
     return cues
 
 
-def analyze(path, caption="", subtitles=""):
+def analyze(path, caption="", subtitles="", query_id=None):
     result = search(path)
     report = {**result, "anomalies": [], "status": "Vérification humaine recommandée"}
     if not result["found"]:
@@ -107,4 +107,23 @@ def analyze(path, caption="", subtitles=""):
                 "status": "to_verify",
             }
         )
+    if query_id:
+        with connect() as db:
+            db.execute("DELETE FROM anomalies WHERE query_id=%s", (query_id,))
+            db.cursor().executemany(
+                "INSERT INTO anomalies (query_id, type, position_ms, original, "
+                "suspect, score, justification) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                [
+                    (
+                        query_id,
+                        a["type"],
+                        a.get("position_ms", 0),
+                        a.get("original"),
+                        a.get("suspect"),
+                        a.get("score"),
+                        a.get("justification"),
+                    )
+                    for a in report["anomalies"]
+                ],
+            )
     return report

@@ -18,6 +18,14 @@ const LABELS: Record<string, string> = {
   analyses: "analyses",
 };
 
+type Row = { label?: string; total: number };
+type Details = {
+  processing: Row[];
+  anomalies: Row[];
+  jobs: { kind: string; status: string; total: number }[];
+  quality: { name: string; result: string; total: number }[];
+};
+
 export function Library() {
   const [videos, setVideos] = useState<Video[]>([]);
   const [filter, setFilter] = useState("");
@@ -61,10 +69,26 @@ export function Library() {
 
 export function Dashboard() {
   const [stats, setStats] = useState<Record<string, number>>({});
+  const [details, setDetails] = useState<Details | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     api<Record<string, number>>("/stats").then(setStats, (e) => setError(e.message));
+    api<Details>("/stats/details").then(setDetails, () => undefined);
   }, []);
+  const tables: [string, Row[]][] = details
+    ? [
+        ["États des vidéos", details.processing],
+        ["Anomalies détectées", details.anomalies],
+        [
+          "Traitements",
+          details.jobs.map((j) => ({ label: `${j.kind} · ${j.status}`, total: j.total })),
+        ],
+        [
+          "Contrôles qualité",
+          details.quality.map((q) => ({ label: `${q.name} · ${q.result}`, total: q.total })),
+        ],
+      ]
+    : [];
   return (
     <section>
       {error && <p role="alert" className="card alert">{error}</p>}
@@ -80,6 +104,27 @@ export function Dashboard() {
           </div>
         ))}
       </div>
+      {tables.map(([title, rows]) => (
+        <div className="card" key={title}>
+          <h2>{title}</h2>
+          {rows.length ? (
+            <div className="table-wrap">
+              <table>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={`${title}-${r.label}`}>
+                      <td>{r.label}</td>
+                      <td><span className="badge">{r.total}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="hint">Rien à afficher pour l'instant.</p>
+          )}
+        </div>
+      ))}
     </section>
   );
 }
