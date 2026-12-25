@@ -73,8 +73,21 @@ def index_pending(force=False, ocr=False):
                 with db.transaction():
                     index_video(db, video_id, path, has_audio, ocr)
                 status, done = "indexed", done + 1
+                frames = db.execute(
+                    "SELECT count(*) FROM frames WHERE video_id=%s", (video_id,)
+                ).fetchone()[0]
+                db.execute(
+                    "INSERT INTO processing_jobs (video_id, kind, status, detail, "
+                    "finished_at) VALUES (%s,'indexing','done',%s,now())",
+                    (video_id, f"{frames} images"),
+                )
             except Exception as exc:  # noqa: BLE001 - reprise au prochain lancement
                 status, failed = "failed", failed + 1
+                db.execute(
+                    "INSERT INTO processing_jobs (video_id, kind, status, detail, "
+                    "finished_at) VALUES (%s,'indexing','failed',%s,now())",
+                    (video_id, str(exc)),
+                )
                 print(f"Vidéo {video_id}: {exc}")
             db.execute(
                 "UPDATE videos SET processing_status=%s WHERE id=%s",

@@ -71,6 +71,16 @@ def add_video(db, path, row):
             info["has_audio"],
         ),
     )
+    db.execute(
+        "INSERT INTO quality_checks (video_id, scope, name, result, value) "
+        "VALUES (%s,'media','duration_s','measured',%s)",
+        (video_id, round(info["duration_ms"] / 1000, 3)),
+    )
+    db.execute(
+        "INSERT INTO quality_checks (video_id, scope, name, result) "
+        "VALUES (%s,'media','audio',%s)",
+        (video_id, "present" if info["has_audio"] else "absent"),
+    )
     return video_id, True
 
 
@@ -90,8 +100,18 @@ def ingest(manifest):
                     if new and row.get("subtitles"):
                         add_subtitles(db, video_id, manifest.parent / row["subtitles"])
                 stats["accepted" if new else "duplicates"] += 1
+                db.execute(
+                    "INSERT INTO processing_jobs (video_id, kind, status, detail, "
+                    "finished_at) VALUES (%s,'ingestion',%s,%s,now())",
+                    (video_id, "accepted" if new else "duplicate", row["file"]),
+                )
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 stats["rejected"] += 1
+                db.execute(
+                    "INSERT INTO processing_jobs (kind, status, detail, finished_at) "
+                    "VALUES ('ingestion','rejected',%s,now())",
+                    (f"{row['file']}: {exc}",),
+                )
                 db.execute(
                     "INSERT INTO rejected_files (run_id, path, stage, reason) "
                     "VALUES (%s,%s,'ingestion',%s)",

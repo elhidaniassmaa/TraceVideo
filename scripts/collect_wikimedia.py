@@ -78,6 +78,26 @@ def download_with_retry(url):
     return None
 
 
+def _api(params):
+    """Interroge l'API en réessayant quand CirrusSearch est saturé."""
+    import time as _time
+
+    last_error = None
+    for attempt in range(5):
+        response = requests.get(API, params=params, headers=HEADERS, timeout=30)
+        response.raise_for_status()
+        data = response.json()
+        error = data.get("error", {})
+        if not error:
+            return data
+        last_error = error.get("code", "unknown")
+        wait = min(20 * (attempt + 1), 60)
+        print(f"  API indisponible ({last_error}) — nouvel essai dans {wait} s")
+        _time.sleep(wait)
+    print(f"  API indisponible après 5 essais ({last_error})")
+    return {}
+
+
 def search(query, limit):
     params = {
         "action": "query",
@@ -89,9 +109,7 @@ def search(query, limit):
         "prop": "imageinfo",
         "iiprop": "url|size|extmetadata",
     }
-    response = requests.get(API, params=params, headers=HEADERS, timeout=30)
-    response.raise_for_status()
-    return response.json().get("query", {}).get("pages", {}).values()
+    return _api(params).get("query", {}).get("pages", {}).values()
 
 
 def main():

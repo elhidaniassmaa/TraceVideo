@@ -22,9 +22,25 @@ PLACES = [
 ]  # fmt: skip
 
 
+# Anglais : mois, puis noms de lieux ramenés à leur forme française.
+MONTHS.update({
+    "january": 1, "february": 2, "april": 4, "june": 6, "july": 7,
+    "august": 8, "september": 9, "october": 10, "november": 11, "december": 12,
+})  # fmt: skip
+# "may" et "march" sont aussi des verbes : acceptés seulement avant une date.
+AMBIGUOUS = {"may": 5, "march": 3}
+ALIASES = {
+    "morocco": "maroc", "spain": "espagne", "valencia": "valence",
+    "tangier": "tanger", "fez": "fes", "marrakesh": "marrakech",
+    "algeria": "algerie", "algiers": "alger", "tunisia": "tunisie",
+    "libya": "libye", "egypt": "egypte",
+}  # fmt: skip
+
+
 def normalize(text):
     text = unicodedata.normalize("NFKD", text.lower().replace("’", "'"))
-    return "".join(c for c in text if not unicodedata.combining(c))
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return re.sub(r"\w+", lambda m: ALIASES.get(m[0], m[0]), text)
 
 
 def numbers(text):
@@ -125,6 +141,10 @@ def extract_context(caption):
     years = [int(y) for y in re.findall(r"\b(?:19|20)\d{2}\b", text)]
     month = next((n for name, n in MONTHS.items() if re.search(rf"\b{name}\b", text)),
                  None)  # fmt: skip
+    for name, number in AMBIGUOUS.items():
+        date = rf"\b{name}\s+(?:\d{{1,2}},?\s+)?(?:19|20)\d{{2}}\b"
+        if month is None and re.search(date, text):
+            month = number
     places = [p for p in PLACES if re.search(rf"\b{p}\b", text)]
     return {"years": years, "month": month, "places": places}
 
@@ -163,15 +183,45 @@ def check_context(caption, video):
 
 
 def transcribe(path, model="small"):
-    """Optionnel : uv sync --extra ai."""
+    """Optionnel : uv sync --extra ai.
+
+    L'audio est extrait en WAV puis chargé via librosa (contourne un
+    décodeur ``av`` incompatible). Le filtre de voix (VAD) est actif et
+    les segments peu fiables (bruits d'ambiance) sont ignorés.
+    """
+    import tempfile
+    from pathlib import Path
+
     from faster_whisper import WhisperModel
 
-    parts, _ = WhisperModel(model, compute_type="int8").transcribe(str(path))
-    return [
-        {"start_ms": int(s.start * 1000), "end_ms": int(s.end * 1000),
-         "text": s.text.strip()}
-        for s in parts
-    ]  # fmt: skip
+    from tracevideo.preprocess import extract_audio
+
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = Path(tmp) / "a.wav"
+        extract_audio(path, wav)
+        import librosa
+
+        signal, _ = librosa.load(str(wav), sr=16000, mono=True)
+        parts, _ = WhisperModel(model, compute_type="int8").transcribe(
+            signal,
+            vad_filter=True,
+            vad_parameters={"min_silence_duration_ms": 500},
+        )
+        cues = []
+        for segment in parts:
+            no_speech = float(segment.no_speech_prob)
+            logprob = float(segment.avg_logprob)
+            text = segment.text.strip()
+            if not text or no_speech > 0.6 or logprob < -1.0:
+                continue
+            cues.append(
+                {
+                    "start_ms": int(segment.start * 1000),
+                    "end_ms": int(segment.end * 1000),
+                    "text": text,
+                }
+            )
+        return cues
 
 
 def semantic_similarity(a, b):

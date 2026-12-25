@@ -6,7 +6,7 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
-from tracevideo import audio, visual
+from tracevideo import audio, clip, visual
 from tracevideo.align import align, fuse
 from tracevideo.db import connect
 from tracevideo.index import to_vector
@@ -40,7 +40,10 @@ ORDER BY score DESC LIMIT %(k)s
 
 
 def nearest_frames(db, image_path, method="cft", k=20):
-    d = {key: to_vector(v) for key, v in visual.describe(image_path).items()}
+    if method == "clip":
+        d = {"clip": to_vector(clip.embed(image_path))}
+    else:
+        d = {k: to_vector(v) for k, v in visual.describe(image_path).items()}
     if method == "cft":
         return db.execute(CFT_SQL, {**d, "k": k}).fetchall()
     params = {"vec": d[method], "kind": method, "k": k}
@@ -112,9 +115,9 @@ def search(path, method="cft", work_dir=None):
                 "SELECT title, source_url FROM videos WHERE id=%s", (c["video_id"],)
             ).fetchone()
             c["title"], c["source_url"] = row
-    found = any(
-        c["visual"] >= MIN_VISUAL or c["audio"] >= MIN_AUDIO for c in candidates
-    )
+    # CLIP donne des scores élevés : seuil à régler sur vos données.
+    minimum = 0.92 if method == "clip" else MIN_VISUAL
+    found = any(c["visual"] >= minimum or c["audio"] >= MIN_AUDIO for c in candidates)
     return {"found": found, "candidates": candidates[:5]}
 
 
@@ -122,6 +125,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("file")
     parser.add_argument("--method", default="cft",
-                        choices=["cft", "hsv", "lbp", "hog", "phash"])  # fmt: skip
+                        choices=["cft", "hsv", "lbp", "hog", "phash", "clip"])  # fmt: skip
     args = parser.parse_args()
     print(json.dumps(search(args.file, args.method), indent=2, ensure_ascii=False))
