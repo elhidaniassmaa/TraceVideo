@@ -6,6 +6,7 @@ from pathlib import Path
 import psycopg
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, FastAPI, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from psycopg.rows import dict_row
 from psycopg.types.json import Json
 from pydantic import BaseModel
@@ -150,6 +151,22 @@ def videos():
             "v.processing_status, m.duration_ms FROM videos v "
             "JOIN media_files m ON m.video_id = v.id ORDER BY v.id"
         ).fetchall()
+
+
+@app.get("/api/videos/{video_id}/file")
+def video_file(video_id: int):
+    with connect(row_factory=dict_row) as db:
+        row = db.execute(
+            "SELECT m.path FROM videos v "
+            "JOIN media_files m ON m.video_id = v.id WHERE v.id=%s",
+            (video_id,),
+        ).fetchone()
+    if not row:
+        raise HTTPException(404, "Vidéo introuvable")
+    path = Path(row["path"])
+    if not path.is_file():
+        raise HTTPException(404, "Fichier introuvable")
+    return FileResponse(path, filename=path.name, content_disposition_type="inline")
 
 
 @app.get("/api/stats")
