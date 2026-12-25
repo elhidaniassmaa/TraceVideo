@@ -35,7 +35,8 @@ def whisper_cues():
             return None, []
         text = db.execute(
             "SELECT text FROM subtitles WHERE video_id=%s "
-            "AND origin IN ('whisper','file') ORDER BY start_ms", (row[0],)
+            "AND origin IN ('whisper','file') ORDER BY start_ms",
+            (row[0],),
         ).fetchall()
     return row[0], [r[0] for r in text]
 
@@ -59,15 +60,25 @@ def build(limit_seconds=30):
     span = min(limit_seconds, max(total_ms // 1000 - start, 4))
     cases = []
 
-    make_video(OUT / "copie_extait.mp4", ["-ss", str(start), "-t", str(span), "-i", str(src)])
+    make_video(
+        OUT / "copie_extait.mp4", ["-ss", str(start), "-t", str(span), "-i", str(src)]
+    )
     make_video(
         OUT / "copie_compressee.mp4",
         ["-ss", str(start), "-t", str(span), "-i", str(src), "-b:v", "300k"],
     )
     make_video(
         OUT / "copie_recadree.mp4",
-        ["-ss", str(start), "-t", str(span), "-i", str(src),
-         "-vf", "crop=iw*0.8:ih*0.8,scale=iw:ih"],
+        [
+            "-ss",
+            str(start),
+            "-t",
+            str(span),
+            "-i",
+            str(src),
+            "-vf",
+            "crop=iw*0.8:ih*0.8,scale=iw:ih",
+        ],
     )
     make_video(
         OUT / "copie_son_remplace.mp4",
@@ -75,10 +86,22 @@ def build(limit_seconds=30):
         audio="sine=440",
     )
     for name in ("copie_extait", "copie_compressee", "copie_recadree"):
-        cases.append({"file": f"{name}.mp4", "caption": "", "subtitles": "",
-                      "expected": "found_clean"})
-    cases.append({"file": "copie_son_remplace.mp4", "caption": "", "subtitles": "",
-                  "expected": "found_audio"})
+        cases.append(
+            {
+                "file": f"{name}.mp4",
+                "caption": "",
+                "subtitles": "",
+                "expected": "found_clean",
+            }
+        )
+    cases.append(
+        {
+            "file": "copie_son_remplace.mp4",
+            "caption": "",
+            "subtitles": "",
+            "expected": "found_audio",
+        }
+    )
 
     video_id, cues = whisper_cues()
     base = " ".join(cues[:3]) or "Reportage d actualite"
@@ -97,26 +120,39 @@ def build(limit_seconds=30):
             f"1\n00:00:00,500 --> 00:00:04,500\n{text}\n\n",
             encoding="utf-8",
         )
-        cases.append({
-            "file": "copie_extait.mp4",
-            "caption": "",
-            "subtitles": f"{name}.srt",
-            "expected": "anomaly:numeric" if name.startswith("srt_nombre")
-                        else "anomaly:negation",
-        })
+        cases.append(
+            {
+                "file": "copie_extait.mp4",
+                "caption": "",
+                "subtitles": f"{name}.srt",
+                "expected": "anomaly:numeric"
+                if name.startswith("srt_nombre")
+                else "anomaly:negation",
+            }
+        )
 
     unknowns = [
-        ("inconnue_1.mp4", ["-f", "lavfi", "-i", "testsrc2=size=320x240:rate=10",
-                            "-t", "8"], "sine=300"),
-        ("inconnue_2.mp4", ["-f", "lavfi", "-i", "mandelbrot=size=320x240:rate=10",
-                            "-t", "8"], "sine=500"),
-        ("inconnue_3.mp4", ["-f", "lavfi", "-i",
-                            "cellauto=size=320x240:rate=10", "-t", "8"], "sine=700"),
+        (
+            "inconnue_1.mp4",
+            ["-f", "lavfi", "-i", "testsrc2=size=320x240:rate=10", "-t", "8"],
+            "sine=300",
+        ),
+        (
+            "inconnue_2.mp4",
+            ["-f", "lavfi", "-i", "mandelbrot=size=320x240:rate=10", "-t", "8"],
+            "sine=500",
+        ),
+        (
+            "inconnue_3.mp4",
+            ["-f", "lavfi", "-i", "cellauto=size=320x240:rate=10", "-t", "8"],
+            "sine=700",
+        ),
     ]
     for name, args, tone in unknowns:
         make_video(OUT / name, args, audio=tone)
-        cases.append({"file": name, "caption": "", "subtitles": "",
-                      "expected": "not_found"})
+        cases.append(
+            {"file": name, "caption": "", "subtitles": "", "expected": "not_found"}
+        )
 
     extra = Path("data/requetes_extra")
     if extra.is_dir():
@@ -124,8 +160,14 @@ def build(limit_seconds=30):
             if path.suffix.lower() in {".mp4", ".webm", ".mov", ".mkv"}:
                 target = OUT / f"inconnue_{path.name}"
                 target.write_bytes(path.read_bytes())
-                cases.append({"file": target.name, "caption": "", "subtitles": "",
-                              "expected": "not_found"})
+                cases.append(
+                    {
+                        "file": target.name,
+                        "caption": "",
+                        "subtitles": "",
+                        "expected": "not_found",
+                    }
+                )
 
     with connect() as db:
         location = db.execute(
@@ -140,22 +182,29 @@ def build(limit_seconds=30):
     place = "Casablanca"
     if location and place.lower() in location[0].lower():
         place = "Rabat"
-    cases.append({"file": "copie_extait.mp4",
-                  "caption": f"Inondations à {place}, vidéo authentique.",
-                  "subtitles": "", "expected":
-                  "anomaly:location" if location else "non_testable"})
+    cases.append(
+        {
+            "file": "copie_extait.mp4",
+            "caption": f"Inondations à {place}, vidéo authentique.",
+            "subtitles": "",
+            "expected": "anomaly:location" if location else "non_testable",
+        }
+    )
     year = (date[0].year + 2) if date else None
-    cases.append({"file": "copie_extait.mp4",
-                  "caption": (f"Événement en janvier {year}." if year else ""),
-                  "subtitles": "", "expected":
-                  "anomaly:chronology" if date else "non_testable"})
+    cases.append(
+        {
+            "file": "copie_extait.mp4",
+            "caption": (f"Événement en janvier {year}." if year else ""),
+            "subtitles": "",
+            "expected": "anomaly:chronology" if date else "non_testable",
+        }
+    )
 
     with open(OUT / "cas.csv", "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, FIELDS)
         writer.writeheader()
         writer.writerows(cases)
-    return {"cases": len(cases), "source": str(src),
-            "texte_reference_video": video_id}
+    return {"cases": len(cases), "source": str(src), "texte_reference_video": video_id}
 
 
 if __name__ == "__main__":

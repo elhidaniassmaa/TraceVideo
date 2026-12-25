@@ -54,20 +54,24 @@ def run(only=None):
     rows = []
     with open(BASE / "cas.csv", newline="", encoding="utf-8") as f:
         for case in csv.DictReader(f):
-            label = case["file"] + ("/" + case["subtitles"]
-                                   if case.get("subtitles") else "")
+            label = case["file"] + (
+                "/" + case["subtitles"] if case.get("subtitles") else ""
+            )
             if only and only not in label:
                 continue
-            report = submit(BASE / case["file"], case.get("caption", ""),
-                            case.get("subtitles", ""))
+            report = submit(
+                BASE / case["file"], case.get("caption", ""), case.get("subtitles", "")
+            )
             obtained = classify(report)
-            rows.append({
-                "cas": case["file"] + ("/" + case["subtitles"]
-                                       if case.get("subtitles") else ""),
-                "attendu": case["expected"],
-                "obtenu": obtained,
-                "verdict": verdict(case["expected"], obtained),
-            })
+            rows.append(
+                {
+                    "cas": case["file"]
+                    + ("/" + case["subtitles"] if case.get("subtitles") else ""),
+                    "attendu": case["expected"],
+                    "obtenu": obtained,
+                    "verdict": verdict(case["expected"], obtained),
+                }
+            )
             print(rows[-1])
     with open(BASE / "resultats_cas.csv", "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, ["cas", "attendu", "obtenu", "verdict"])
@@ -75,8 +79,12 @@ def run(only=None):
         writer.writerows(rows)
     ok = sum(1 for r in rows if r["verdict"] == "OK")
     skipped = sum(1 for r in rows if r["verdict"] == "NON TESTABLE")
-    return {"total": len(rows), "ok": ok, "echecs": len(rows) - ok - skipped,
-            "non_testables": skipped}
+    return {
+        "total": len(rows),
+        "ok": ok,
+        "echecs": len(rows) - ok - skipped,
+        "non_testables": skipped,
+    }
 
 
 if __name__ == "__main__":

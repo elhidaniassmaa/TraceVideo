@@ -23,8 +23,13 @@ def test_stats_views():
     from tracevideo.db import connect
 
     with connect() as db:
-        for view in ("stats_overview", "stats_processing", "stats_anomalies",
-                     "stats_jobs", "stats_quality"):
+        for view in (
+            "stats_overview",
+            "stats_processing",
+            "stats_anomalies",
+            "stats_jobs",
+            "stats_quality",
+        ):
             db.execute(f"SELECT * FROM {view}").fetchall()
 
 
