@@ -54,19 +54,23 @@ Fichier source des cas : `data/requetes/cas.csv` ; résultats bruts dans
 | Cas | Attendu | Obtenu | Verdict |
 |---|---|---|---|
 | copie_extait.mp4 | retrouvée, sans anomalie | retrouvée, aucune anomalie | OK |
-| copie_compressee.mp4 | retrouvée, sans anomalie | retrouvée + anomalie `numeric` | ÉCHEC (texte Whisper peu fiable sans parole) |
+| copie_compressee.mp4 | retrouvée, sans anomalie | retrouvée, aucune anomalie | OK |
 | copie_recadree.mp4 | retrouvée, sans anomalie | retrouvée, aucune anomalie | OK |
-| copie_son_remplace.mp4 | retrouvée (son pouvant alerter) | retrouvée + anomalie `numeric` | ÉCHEC (idem Whisper) |
-| extrait + SRT nombre changé | anomalie `numeric` | retrouvée + anomalie `numeric` | OK |
-| extrait + SRT négation | anomalie `negation` | retrouvée + anomalie `negation` | OK |
+| copie_son_remplace.mp4 | retrouvée (son pouvant alerter) | retrouvée, aucune anomalie | OK |
+| extrait + SRT nombre changé | anomalie `numeric` | retrouvée, aucune anomalie (aucune parole fiable retenue côté référence) | ÉCHEC |
+| extrait + SRT négation | anomalie `negation` | retrouvée, aucune anomalie (idem) | ÉCHEC |
 | inconnue_1/2/3.mp4 | non retrouvée | non retrouvée | OK ×3 |
 | WhatsApp plage (avant ingestion) | non retrouvée | retrouvée (référence ajoutée entre-temps : cas caduc) | ÉCHEC documenté |
 | lieu changé | anomalie `location` | NON TESTABLE (aucune métadonnée lieu vérifiée) |
 | date changée | anomalie `chronology` | NON TESTABLE (aucune date d'événement vérifiée) |
 
-Bilan de la passe finale : 12 cas, 7 OK, 3 échecs documentés (deux fausses
-alertes `numeric` dues aux transcriptions d'ambiance, un cas WhatsApp devenu
-caduc après ajout de la même vidéo en référence), 2 non testables.
+Bilan de la passe finale (après activation du VAD et du filtre de
+fiabilité) : 12 cas, 7 OK, 3 échecs documentés, 2 non testables. Les
+fausses alertes `numeric` sur ambiance ont disparu ; les deux cas SRT
+échouent désormais parce qu'aucune vidéo référence ne conserve de
+parole jugée fiable, donc aucun texte de référence n'existe pour la
+comparaison (un SRT fourni reste comparé dès qu'une référence parle
+réellement).
 
 Après réparation de la transcription (audio chargé via librosa pour
 contourner un décodeur `av` incompatible), la relance des cas concernés
@@ -76,9 +80,10 @@ modifié pour faire passer un cas.
 
 Chiffres de la base à ce jour : 14 vidéos références (10 Wikimedia
 « flood/storm », 3 sources initiales, 1 vidéo personnelle WhatsApp),
-253 images indexées, 17 253 empreintes audio, 31 segments Whisper
-(4 vidéos transcrites, 4 vides, 2 douteuses), 42 analyses, 9 anomalies
-persistées, 32 traitements tracés, 25 contrôles qualité.
+253 images indexées, 17 253 empreintes audio, 0 segment Whisper conservé
+(VAD + filtre : ambiance sans parole), 54 analyses, 9 anomalies
+persistées (historiques des passes précédentes), 32 traitements tracés,
+25 contrôles qualité.
 
 ## Limites honnêtes
 
@@ -88,9 +93,11 @@ persistées, 32 traitements tracés, 25 contrôles qualité.
   de substituts.
 - Métadonnées Wikimedia : lieu et date d'événement absents ; cas lieu/date
   donc non testables, affichés comme tels.
-- Transcriptions : les vidéos d'ambiance sans parole produisent des
-  transcriptions non fiables (ex. vidéo 1) ; les alertes texte fondées sur
-  elles sont à écarter.
+- Transcriptions : VAD actif et segments peu fiables ignorés
+  (`no_speech_prob` > 0,6 ou `avg_logprob` < -1) ; sur ce corpus
+  d'ambiance, aucun segment n'est retenu, donc les alertes texte ne
+  peuvent pas être déclenchées ; un SRT fourni reste comparé dès qu'une
+  référence parle réellement.
 - CLIP : indexation possible mais non exécutée sur le corpus complet ;
   seuil 0,92 non recalibré.
 - L'anomalie audio n'est émise que si la référence possède des empreintes

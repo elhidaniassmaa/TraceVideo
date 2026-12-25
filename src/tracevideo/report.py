@@ -74,11 +74,15 @@ def analyze(path, caption="", subtitles="", query_id=None):
     report["source"] = {k: str(v) if v else None for k, v in video.items()}
     report["anomalies"] = check_context(caption, video)
     suffix = path.suffix.lower()
-    cues = parse_subtitles(subtitles) if subtitles else []
+    provided = parse_subtitles(subtitles) if subtitles else []
+    cues = provided
+    spoken = bool(provided)
     try:
-        if not cues and suffix not in IMAGE_EXT:
-            cues = transcribe(path)
-            report["transcription"] = " ".join(c["text"] for c in cues)
+        if not cues and suffix not in AUDIO_EXT | IMAGE_EXT:
+            heard = transcribe(path)
+            cues, spoken = heard, bool(heard)
+            if heard:
+                report["transcription"] = " ".join(c["text"] for c in heard)
         if cues and not reference:
             reference = reference_transcript(best["video_id"])
     except ImportError:
@@ -90,6 +94,8 @@ def analyze(path, caption="", subtitles="", query_id=None):
         report["anomalies"] += compare_cues(reference, cues, offset)
     elif cues:
         report["warning"] = "Pas de texte de référence : paroles non comparées."
+    elif not spoken:
+        report["warning"] = "Pas de parole fiable détectée : texte non comparé."
     if (
         has_audio_fingerprints
         and suffix not in AUDIO_EXT | IMAGE_EXT

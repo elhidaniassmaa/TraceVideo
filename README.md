@@ -33,7 +33,7 @@ uv run python scripts/merge_wikimedia.py      # fusion sans doublons
 uv run python scripts/add_reference.py fichier.mp4 "Titre" source "licence"   # vidéo perso
 uv run python -m tracevideo.ingest data/metadata/manifest_wm.csv
 uv run python -m tracevideo.index             # images, descripteurs, audio
-uv run python scripts/export_transcripts.py   # Whisper -> subtitles + .srt
+uv run python scripts/export_transcripts.py   # Whisper (VAD + filtre) -> subtitles + .srt
 uv run python scripts/fix_durations.py         # durées réelles (décodage ffmpeg)
 ```
 

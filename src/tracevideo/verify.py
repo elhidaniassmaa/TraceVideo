@@ -183,7 +183,12 @@ def check_context(caption, video):
 
 
 def transcribe(path, model="small"):
-    """Optionnel : uv sync --extra ai. L'audio est d'abord extrait en WAV."""
+    """Optionnel : uv sync --extra ai.
+
+    L'audio est extrait en WAV puis chargé via librosa (contourne un
+    décodeur ``av`` incompatible). Le filtre de voix (VAD) est actif et
+    les segments peu fiables (bruits d'ambiance) sont ignorés.
+    """
     import tempfile
     from pathlib import Path
 
@@ -197,12 +202,26 @@ def transcribe(path, model="small"):
         import librosa
 
         signal, _ = librosa.load(str(wav), sr=16000, mono=True)
-        parts, _ = WhisperModel(model, compute_type="int8").transcribe(signal)
-    return [
-        {"start_ms": int(s.start * 1000), "end_ms": int(s.end * 1000),
-         "text": s.text.strip()}
-        for s in parts
-    ]  # fmt: skip
+        parts, _ = WhisperModel(model, compute_type="int8").transcribe(
+            signal,
+            vad_filter=True,
+            vad_parameters={"min_silence_duration_ms": 500},
+        )
+        cues = []
+        for segment in parts:
+            no_speech = float(segment.no_speech_prob)
+            logprob = float(segment.avg_logprob)
+            text = segment.text.strip()
+            if not text or no_speech > 0.6 or logprob < -1.0:
+                continue
+            cues.append(
+                {
+                    "start_ms": int(segment.start * 1000),
+                    "end_ms": int(segment.end * 1000),
+                    "text": text,
+                }
+            )
+        return cues
 
 
 def semantic_similarity(a, b):
