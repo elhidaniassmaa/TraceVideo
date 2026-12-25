@@ -46,7 +46,21 @@ d'aider une revue humaine, sans jamais conclure à la place de l'humain.
 6. Page **Tableau de bord** : volumes, états, anomalies par type, traitements
    et contrôles qualité (vues SQL). Page **Bibliothèque** : durées réelles.
 
-## Résultats réels (exécution du plan de cas)
+## Démonstration complémentaire : vidéo parlée synthétique « voix1 »
+
+`data/metadata/videos/voix1.mp4` est une vidéo de test synthétique (voix
+artificielle) référencée dans l'archive ; sa transcription Whisper (VAD actif)
+conserve « Today in Rabat, 20 people are present. / The road is not
+closed. ». Trois analyses via l'API (`POST /api/analyses` puis consultation
+du rapport) donnent :
+
+| Analyse (SRT fourni) | Attendu | Obtenu |
+|---|---|---|
+| SRT original | retrouvée, aucune incohérence | retrouvée, aucune anomalie |
+| « 200 people » au lieu de « 20 » | alerte `numeric` | retrouvée + anomalie `numeric` |
+| « The road is closed » au lieu de « is not closed » | alerte `negation` | retrouvée + anomalie `negation` |
+
+
 
 Fichier source des cas : `data/requetes/cas.csv` ; résultats bruts dans
 `data/requetes/resultats_cas.csv`.
@@ -78,12 +92,12 @@ donne bien `numeric` et `negation` ; les deux anomalies sont aussi
 persistées en base (table `anomalies`). Aucun seuil ni attendu n'a été
 modifié pour faire passer un cas.
 
-Chiffres de la base à ce jour : 14 vidéos références (10 Wikimedia
-« flood/storm », 3 sources initiales, 1 vidéo personnelle WhatsApp),
-253 images indexées, 17 253 empreintes audio, 0 segment Whisper conservé
-(VAD + filtre : ambiance sans parole), 54 analyses, 9 anomalies
-persistées (historiques des passes précédentes), 32 traitements tracés,
-25 contrôles qualité.
+Chiffres de la base à ce jour : 16 vidéos références (10 Wikimedia
+« flood/storm », 3 sources initiales, 1 vidéo WhatsApp personnelle, la
+vidéo de test synthétique voix1 et sa copie de référence), 265 images
+indexées, 18 051 empreintes audio, 4 segments Whisper conservés (voix1 :
+2 par copie), 60 analyses, 15 anomalies persistées, 47 traitements
+tracés, 29 contrôles qualité.
 
 ## Limites honnêtes
 
